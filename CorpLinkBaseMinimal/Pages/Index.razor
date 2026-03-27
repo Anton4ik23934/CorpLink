@@ -1,0 +1,199 @@
+@page "/"
+@inject AppStateService AppStateService
+
+<PageTitle>CorpLink Base</PageTitle>
+
+<div class="messenger-layout">
+    <aside class="sidebar">
+        <div class="sidebar-header">
+            <div>
+                <h1>CorpLink</h1>
+                <p>Базовая версия мессенджера</p>
+            </div>
+        </div>
+
+        <div class="create-chat-block">
+            <input class="form-control"
+                   placeholder="Название нового чата"
+                   @bind="newChatName"
+                   @bind:event="oninput"
+                   @onkeydown="HandleNewChatEnter" />
+            <button class="btn btn-primary w-100 mt-2" @onclick="CreateChat">Создать чат</button>
+            @if (!string.IsNullOrWhiteSpace(chatError))
+            {
+                <div class="error-text mt-2">@chatError</div>
+            }
+        </div>
+
+        <div class="chat-list">
+            @if (!State.Chats.Any())
+            {
+                <div class="empty-state small-empty">
+                    Пока нет ни одного чата.
+                </div>
+            }
+            else
+            {
+                @foreach (var chat in State.Chats.OrderByDescending(c => c.UpdatedAt))
+                {
+                    <button class="chat-card @(SelectedChat?.Id == chat.Id ? "selected" : "")"
+                            @onclick="() => SelectChat(chat.Id)">
+                        <div class="chat-title">@chat.Title</div>
+                        <div class="chat-preview">@GetPreview(chat)</div>
+                    </button>
+                }
+            }
+        </div>
+    </aside>
+
+    <main class="chat-panel">
+        @if (SelectedChat is null)
+        {
+            <div class="empty-main-state">
+                <h2>Выбери чат</h2>
+                <p>Создай новый диалог слева и начни переписку.</p>
+            </div>
+        }
+        else
+        {
+            <div class="chat-header">
+                <div>
+                    <h2>@SelectedChat.Title</h2>
+                    <p>@(SelectedChat.Messages.Count == 0 ? "Сообщений пока нет" : $"Сообщений: {SelectedChat.Messages.Count}")</p>
+                </div>
+            </div>
+
+            <div class="messages-area">
+                @if (!SelectedChat.Messages.Any())
+                {
+                    <div class="empty-state">
+                        В этом чате пока нет сообщений.
+                    </div>
+                }
+                else
+                {
+                    @foreach (var message in SelectedChat.Messages.OrderBy(m => m.CreatedAt))
+                    {
+                        <div class="message-bubble">
+                            <div class="message-meta">
+                                <span class="author">@message.Author</span>
+                                <span class="time">@message.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</span>
+                            </div>
+                            <div class="message-text">@message.Text</div>
+                        </div>
+                    }
+                }
+            </div>
+
+            <div class="composer">
+                <input class="form-control"
+                       placeholder="Введите сообщение"
+                       @bind="newMessageText"
+                       @bind:event="oninput"
+                       @onkeydown="HandleMessageEnter" />
+                <button class="btn btn-primary" @onclick="SendMessage">Отправить</button>
+            </div>
+
+            @if (!string.IsNullOrWhiteSpace(messageError))
+            {
+                <div class="error-text mt-2">@messageError</div>
+            }
+        }
+    </main>
+</div>
+
+@code {
+    private AppState State = new();
+    private ChatItem? SelectedChat;
+    private string newChatName = string.Empty;
+    private string newMessageText = string.Empty;
+    private string chatError = string.Empty;
+    private string messageError = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        State = await AppStateService.LoadAsync();
+        SelectedChat = State.Chats.OrderByDescending(c => c.UpdatedAt).FirstOrDefault();
+    }
+
+    private async Task CreateChat()
+    {
+        chatError = string.Empty;
+
+        if (string.IsNullOrWhiteSpace(newChatName))
+        {
+            chatError = "Введите название чата.";
+            return;
+        }
+
+        var chat = new ChatItem
+        {
+            Id = Guid.NewGuid(),
+            Title = newChatName.Trim(),
+            UpdatedAt = DateTime.UtcNow
+        };
+
+        State.Chats.Add(chat);
+        newChatName = string.Empty;
+        SelectedChat = chat;
+        await AppStateService.SaveAsync(State);
+    }
+
+    private void SelectChat(Guid chatId)
+    {
+        SelectedChat = State.Chats.FirstOrDefault(x => x.Id == chatId);
+        messageError = string.Empty;
+    }
+
+    private async Task SendMessage()
+    {
+        messageError = string.Empty;
+
+        if (SelectedChat is null)
+        {
+            messageError = "Сначала выбери чат.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(newMessageText))
+        {
+            messageError = "Введите текст сообщения.";
+            return;
+        }
+
+        SelectedChat.Messages.Add(new MessageItem
+        {
+            Id = Guid.NewGuid(),
+            Author = "Вы",
+            Text = newMessageText.Trim(),
+            CreatedAt = DateTime.UtcNow
+        });
+
+        SelectedChat.UpdatedAt = DateTime.UtcNow;
+        newMessageText = string.Empty;
+
+        await AppStateService.SaveAsync(State);
+    }
+
+    private string GetPreview(ChatItem chat)
+    {
+        var lastMessage = chat.Messages.OrderByDescending(m => m.CreatedAt).FirstOrDefault();
+        return lastMessage?.Text ?? "Пустой чат";
+    }
+
+    private async Task HandleNewChatEnter(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await CreateChat();
+        }
+    }
+
+    private async Task HandleMessageEnter(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await SendMessage();
+        }
+    }
+}
