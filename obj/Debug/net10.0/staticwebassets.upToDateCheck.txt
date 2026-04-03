@@ -1,0 +1,6 @@
+wwwroot\css\site.css
+C:\Users\aa640\.nuget\packages\microsoft.aspnetcore.app.internal.assets\10.0.5\build\..\_framework\blazor.web.js
+C:\Users\aa640\.nuget\packages\microsoft.aspnetcore.app.internal.assets\10.0.5\build\..\_framework\blazor.server.js
+C:\Users\aa640\Downloads\CorpLink_Postgres_Ready_net10\CorpLinkBaseMinimal1signalR\wwwroot\css\site.css
+C:\Users\aa640\.nuget\packages\microsoft.aspnetcore.app.internal.assets\10.0.5\_framework\blazor.web.js
+C:\Users\aa640\.nuget\packages\microsoft.aspnetcore.app.internal.assets\10.0.5\_framework\blazor.server.js
